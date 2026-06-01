@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>周期表クイズ — アプリ工場 #192</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  .symbol-card {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: white;
+    border-radius: 12px;
+    padding: 24px 12px;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  }
+  .symbol-card .num { font-size: 0.9rem; opacity: 0.7; }
+  .symbol-card .sym { font-size: clamp(3.5rem, 12vw, 5rem); font-weight: 800; line-height: 1; }
+  .choice-btn { transition: transform 0.1s; }
+  .choice-btn:hover:not(:disabled) { transform: translateY(-2px); }
+  button:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+</style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-slate-900 text-slate-100">
+
+<header class="text-center py-8 px-4">
+  <h1 class="text-4xl md:text-5xl font-bold mb-3 drop-shadow-lg">⚗️ 周期表クイズ</h1>
+  <p class="text-indigo-200 text-lg">元素記号 → 4 択名称 · 主要 36 元素</p>
+  <div class="mt-2 inline-block text-xs bg-white/20 px-3 py-1 rounded-full">アプリ工場 #192</div>
+</header>
+
+<main class="max-w-2xl mx-auto px-4 py-6">
+
+  <section class="bg-slate-800/80 backdrop-blur rounded-2xl shadow-xl p-6 mb-5">
+    <div class="grid grid-cols-3 gap-3 text-center mb-5">
+      <div class="bg-indigo-700/40 rounded-lg p-2">
+        <div class="text-xs text-indigo-200">スコア</div>
+        <div id="score" class="text-2xl font-bold">0</div>
+      </div>
+      <div class="bg-amber-700/40 rounded-lg p-2">
+        <div class="text-xs text-amber-200">連続正解</div>
+        <div id="streak" class="text-2xl font-bold">0</div>
+      </div>
+      <div class="bg-emerald-700/40 rounded-lg p-2">
+        <div class="text-xs text-emerald-200">最高連続</div>
+        <div id="bestStreak" class="text-2xl font-bold">0</div>
+      </div>
+    </div>
+
+    <div class="symbol-card mb-5" aria-live="polite">
+      <div class="num">原子番号 <span id="qNum">--</span></div>
+      <div class="sym" id="qSymbol">--</div>
+    </div>
+
+    <div id="choices" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+    <div id="feedback" class="text-center text-lg font-bold mt-5 min-h-[2.5rem]" aria-live="polite"></div>
+
+    <div class="flex justify-center gap-2 mt-3">
+      <button id="nextBtn" class="hidden bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-6 py-2 rounded-lg" aria-label="次の問題">次の問題 ▶</button>
+      <button id="resetBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold px-4 py-2 rounded-lg" aria-label="記録リセット">記録リセット</button>
+    </div>
+  </section>
+
+  <section class="bg-slate-800/60 rounded-2xl shadow p-5 text-sm text-slate-300">
+    <h2 class="font-bold mb-2 text-slate-100">📖 収録元素</h2>
+    <p class="leading-relaxed">主要 36 元素（H〜Ca, Mn, Fe, Cu, Zn, Ag, Sn, I, Cs, Ba, Au, Hg, Pb, Rn, U）。教科書ベース・ファクト準拠。</p>
+  </section>
+
+</main>
+
+<footer class="text-center text-indigo-200/70 text-sm py-8">アプリ工場 #192 · MIT License</footer>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'app-factory-periodic-table-quiz-v1';
+  const ELEMENTS = [
+    { n: 1,  s: 'H',  ja: '水素' },
+    { n: 2,  s: 'He', ja: 'ヘリウム' },
+    { n: 3,  s: 'Li', ja: 'リチウム' },
+    { n: 4,  s: 'Be', ja: 'ベリリウム' },
+    { n: 5,  s: 'B',  ja: 'ホウ素' },
+    { n: 6,  s: 'C',  ja: '炭素' },
+    { n: 7,  s: 'N',  ja: '窒素' },
+    { n: 8,  s: 'O',  ja: '酸素' },
+    { n: 9,  s: 'F',  ja: 'フッ素' },
+    { n: 10, s: 'Ne', ja: 'ネオン' },
+    { n: 11, s: 'Na', ja: 'ナトリウム' },
+    { n: 12, s: 'Mg', ja: 'マグネシウム' },
+    { n: 13, s: 'Al', ja: 'アルミニウム' },
+    { n: 14, s: 'Si', ja: 'ケイ素' },
+    { n: 15, s: 'P',  ja: 'リン' },
+    { n: 16, s: 'S',  ja: '硫黄' },
+    { n: 17, s: 'Cl', ja: '塩素' },
+    { n: 18, s: 'Ar', ja: 'アルゴン' },
+    { n: 19, s: 'K',  ja: 'カリウム' },
+    { n: 20, s: 'Ca', ja: 'カルシウム' },
+    { n: 25, s: 'Mn', ja: 'マンガン' },
+    { n: 26, s: 'Fe', ja: '鉄' },
+    { n: 29, s: 'Cu', ja: '銅' },
+    { n: 30, s: 'Zn', ja: '亜鉛' },
+    { n: 47, s: 'Ag', ja: '銀' },
+    { n: 50, s: 'Sn', ja: 'スズ' },
+    { n: 53, s: 'I',  ja: 'ヨウ素' },
+    { n: 55, s: 'Cs', ja: 'セシウム' },
+    { n: 56, s: 'Ba', ja: 'バリウム' },
+    { n: 79, s: 'Au', ja: '金' },
+    { n: 80, s: 'Hg', ja: '水銀' },
+    { n: 82, s: 'Pb', ja: '鉛' },
+    { n: 86, s: 'Rn', ja: 'ラドン' },
+    { n: 92, s: 'U',  ja: 'ウラン' }
+  ];
+
+  let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  let score = saved.score || 0;
+  let streak = 0;
+  let bestStreak = saved.bestStreak || 0;
+  let current = null;
+  let locked = false;
+
+  const qNumEl = document.getElementById('qNum');
+  const qSymEl = document.getElementById('qSymbol');
+  const choicesEl = document.getElementById('choices');
+  const feedbackEl = document.getElementById('feedback');
+  const scoreEl = document.getElementById('score');
+  const streakEl = document.getElementById('streak');
+  const bestStreakEl = document.getElementById('bestStreak');
+  const nextBtn = document.getElementById('nextBtn');
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ score, bestStreak }));
+  }
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function nextQuestion() {
+    locked = false;
+    feedbackEl.textContent = '';
+    feedbackEl.className = 'text-center text-lg font-bold mt-5 min-h-[2.5rem]';
+    nextBtn.classList.add('hidden');
+    current = ELEMENTS[Math.floor(Math.random() * ELEMENTS.length)];
+    qNumEl.textContent = current.n;
+    qSymEl.textContent = current.s;
+
+    const wrongs = shuffle(ELEMENTS.filter(e => e.ja !== current.ja)).slice(0, 3);
+    const choices = shuffle([current, ...wrongs]);
+    choicesEl.innerHTML = '';
+    for (const c of choices) {
+      const btn = document.createElement('button');
+      btn.textContent = c.ja;
+      btn.className = 'choice-btn bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 px-4 rounded-lg shadow';
+      btn.setAttribute('aria-label', `選択肢 ${c.ja}`);
+      btn.addEventListener('click', () => answer(c, btn));
+      choicesEl.appendChild(btn);
+    }
+    updateMeters();
+  }
+
+  function answer(choice, btn) {
+    if (locked) return;
+    locked = true;
+    const correct = choice.ja === current.ja;
+    if (correct) {
+      score++;
+      streak++;
+      if (streak > bestStreak) bestStreak = streak;
+      btn.className = 'choice-btn bg-emerald-500 text-white font-bold py-4 px-4 rounded-lg shadow';
+      feedbackEl.innerHTML = `<span class="text-emerald-400">⭕ 正解！</span>`;
+    } else {
+      streak = 0;
+      btn.className = 'choice-btn bg-rose-500 text-white font-bold py-4 px-4 rounded-lg shadow';
+      feedbackEl.innerHTML = `<span class="text-rose-400">❌ 不正解</span> · 正答: <span class="text-emerald-300">${current.ja}</span> (原子番号 ${current.n})`;
+      Array.from(choicesEl.children).forEach(b => {
+        if (b.textContent === current.ja)
+          b.className = 'choice-btn bg-emerald-500 text-white font-bold py-4 px-4 rounded-lg shadow';
+      });
+    }
+    Array.from(choicesEl.children).forEach(b => b.disabled = true);
+    save();
+    updateMeters();
+    nextBtn.classList.remove('hidden');
+    nextBtn.focus();
+  }
+
+  function updateMeters() {
+    scoreEl.textContent = score;
+    streakEl.textContent = streak;
+    bestStreakEl.textContent = bestStreak;
+  }
+
+  nextBtn.addEventListener('click', nextQuestion);
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (!confirm('スコアと最高連続記録を消去しますか？')) return;
+    score = 0; streak = 0; bestStreak = 0;
+    save(); updateMeters();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !nextBtn.classList.contains('hidden')) {
+      nextQuestion();
+    } else if (['1','2','3','4'].includes(e.key)) {
+      const i = parseInt(e.key) - 1;
+      const btn = choicesEl.children[i];
+      if (btn && !locked) btn.click();
+    }
+  });
+
+  updateMeters();
+  nextQuestion();
+})();
+</script>
+</body>
+</html>
